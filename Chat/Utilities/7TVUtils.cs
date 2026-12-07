@@ -20,7 +20,7 @@ namespace CP_SDK.Chat.Utilities
         public static int ParseEmoteSet(IChatResourceProvider<ChatResourceData> p_ChatResourceProvider, JSONObject p_EmoteSet, string p_EmoteType, string p_InternalIDPrefix)
         {
             var l_Count = 0;
-            if (!p_EmoteSet.HasKey("emotes") || !p_EmoteSet["emotes"].IsArray)
+            if (p_EmoteSet == null || !p_EmoteSet.HasKey("emotes") || !p_EmoteSet["emotes"].IsArray)
                 return l_Count;
 
             var l_Emotes = p_EmoteSet["emotes"].AsArray;
