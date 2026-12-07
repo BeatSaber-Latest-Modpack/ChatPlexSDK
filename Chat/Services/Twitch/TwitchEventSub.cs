@@ -62,6 +62,9 @@ namespace CP_SDK.Chat.Services.Twitch
         private object                                  m_MessageReceivedLock   = new object();
         private string                                  m_SessionID             = string.Empty;
         private Dictionary<string, List<Subscription>>  m_ChannelSubscriptions  = new Dictionary<string, List<Subscription>>();
+        private object                                  m_ConnectionLock        = new object();
+        private bool                                    m_WantConnection        = false;
+        private bool                                    m_SocketActive          = false;
 
         ////////////////////////////////////////////////////////////////////////////
         ////////////////////////////////////////////////////////////////////////////
@@ -95,14 +98,45 @@ namespace CP_SDK.Chat.Services.Twitch
         /// </summary>
         public void Connect()
         {
-            m_EventSubSocket.Connect("wss://eventsub.wss.twitch.tv/ws");
+            lock (m_ConnectionLock)
+                m_WantConnection = true;
+
+            TryConnectSocket();
         }
         /// <summary>
         /// Disconnect from the event sub
         /// </summary>
         public void Disconnect()
         {
+            lock (m_ConnectionLock)
+            {
+                m_WantConnection    = false;
+                m_SocketActive      = false;
+                m_SessionID         = null;
+            }
+
             m_EventSubSocket.Disconnect();
+        }
+        /// <summary>
+        /// Open the socket only once there is something to subscribe to,
+        /// Twitch closes the connection (4003) if no subscription is made within 10 seconds of the welcome message
+        /// </summary>
+        private void TryConnectSocket()
+        {
+            lock (m_ConnectionLock)
+            {
+                if (!m_WantConnection || m_SocketActive)
+                    return;
+
+                lock (m_ChannelSubscriptions)
+                {
+                    if (!m_ChannelSubscriptions.Any(x => x.Value.Count > 0))
+                        return;
+                }
+
+                m_SocketActive = true;
+                m_EventSubSocket.Connect("wss://eventsub.wss.twitch.tv/ws");
+            }
         }
 
         ////////////////////////////////////////////////////////////////////////////
@@ -220,16 +254,16 @@ namespace CP_SDK.Chat.Services.Twitch
         /// <param name="p_RoomID">ID of the channel</param>
         public void UnsubscrbibeAll(string p_RoomID)
         {
-            if (string.IsNullOrEmpty(m_SessionID))
-                return;
-
             lock (m_ChannelSubscriptions)
             {
                 if (!m_ChannelSubscriptions.TryGetValue(p_RoomID, out var l_ChannelSubscriptions))
                     return;
 
-                foreach (var l_Subscription in l_ChannelSubscriptions)
-                    DoUnsubscribe(l_Subscription);
+                if (!string.IsNullOrEmpty(m_SessionID))
+                {
+                    foreach (var l_Subscription in l_ChannelSubscriptions)
+                        DoUnsubscribe(l_Subscription);
+                }
 
                 m_ChannelSubscriptions.Remove(p_RoomID);
             }
@@ -257,6 +291,8 @@ namespace CP_SDK.Chat.Services.Twitch
                 if (!string.IsNullOrEmpty(m_SessionID))
                     DoSubscribe(p_Subscription);
             }
+
+            TryConnectSocket();
         }
         /// <summary>
         /// Do all subscribes
@@ -287,8 +323,11 @@ namespace CP_SDK.Chat.Services.Twitch
                 CancellationToken.None,
                 (p_Result) =>
                 {
-                    if (!p_Result.IsSuccessStatusCode)
+                    if (p_Result == null || !p_Result.IsSuccessStatusCode)
+                    {
+                        ChatPlexSDK.Logger.Error($"TwitchEventSub failed to subscribe to {p_Subscription.Type} for {p_Subscription.RoomID}: {(int?)p_Result?.StatusCode} {p_Result?.BodyString}");
                         return;
+                    }
 
                     JSONNode l_JSON = JSON.Parse(p_Result?.BodyString);
                     JSONNode l_Value;
@@ -337,6 +376,17 @@ namespace CP_SDK.Chat.Services.Twitch
         {
             ChatPlexSDK.Logger.Info($"TwitchEventSub connection closed {p_CloseStatus}:{p_CloseStatusDescription}");
             m_SessionID = null;
+
+            /// 4003 = connection unused, reconnecting would just loop until a subscription succeeds
+            if (p_CloseStatus.HasValue && (int)p_CloseStatus.Value == 4003)
+            {
+                ChatPlexSDK.Logger.Info("TwitchEventSub no active subscription, not reconnecting until a new subscription is added");
+
+                lock (m_ConnectionLock)
+                    m_SocketActive = false;
+
+                m_EventSubSocket.Disconnect();
+            }
         }
         /// <summary>
         /// Twitch EventSub socket error
