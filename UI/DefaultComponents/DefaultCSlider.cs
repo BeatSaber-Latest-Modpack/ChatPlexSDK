@@ -309,7 +309,7 @@ namespace CP_SDK.UI.DefaultComponents
         /// <returns></returns>
         public override Components.CSlider SetValue(float p_Value, bool p_Notify = true)
         {
-            p_Value = m_IsInteger ? Mathf.Round((int)p_Value) : p_Value;
+            p_Value = m_IsInteger ? Mathf.Round(p_Value) : p_Value;
             SetNormalizedValue((p_Value - m_MinValue) / (m_MaxValue - m_MinValue), p_Notify);
             return this;
         }
@@ -727,7 +727,7 @@ namespace CP_SDK.UI.DefaultComponents
         private float ConvertFromSteppedNormalizedValue(float p_NormalizedValue)
         {
             var l_Value = p_NormalizedValue * (m_MaxValue - m_MinValue) + m_MinValue;
-            return m_IsInteger ? (int)l_Value : l_Value;
+            return m_IsInteger ? Mathf.Round(l_Value) : l_Value;
         }
 
         ////////////////////////////////////////////////////////////////////////////
@@ -741,9 +741,9 @@ namespace CP_SDK.UI.DefaultComponents
         private string GetTextValue(float p_ConvertedValue)
         {
             if (m_CustomFormatter != null)
-                return m_CustomFormatter(m_IsInteger ? (int)p_ConvertedValue : p_ConvertedValue);
+                return m_CustomFormatter(m_IsInteger ? Mathf.Round(p_ConvertedValue) : p_ConvertedValue);
 
-            return m_IsInteger ? ((int)p_ConvertedValue).ToString() : p_ConvertedValue.ToString("0.00");
+            return m_IsInteger ? Mathf.RoundToInt(p_ConvertedValue).ToString() : p_ConvertedValue.ToString("0.00");
         }
     }
 }
