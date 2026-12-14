@@ -559,7 +559,8 @@ namespace CP_SDK.Chat.Services.Twitch
             }
 
             /// Parse all emojis
-            m_EmojiParser.FindEmojis(p_MessageText, l_MessageEmotes);
+            if (ChatModSettings.Instance.Emotes.ParseEmojis)
+                m_EmojiParser.FindEmojis(p_MessageText, l_MessageEmotes);
             /// Sort the emotes in descending order to make replacing them in the string later on easier
             l_MessageEmotes.Sort((a, b) => b.StartIndex - a.StartIndex);
 
