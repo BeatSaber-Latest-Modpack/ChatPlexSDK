@@ -268,7 +268,7 @@ namespace CP_SDK.Chat.Services.Twitch
                     }
 
                     var l_JSON = JSON.Parse(await l_Response.Content.ReadAsStringAsync());
-                    if (l_JSON == null || !l_JSON.HasKey("emote_set"))
+                    if (l_JSON == null || !l_JSON.HasKey("emote_set") || !l_JSON["emote_set"].IsObject)
                         return 0;
 
                     var l_EmoteSet = l_JSON["emote_set"].AsObject;
@@ -277,7 +277,7 @@ namespace CP_SDK.Chat.Services.Twitch
             }
             catch (Exception l_Exception)
             {
-                ChatPlexSDK.Logger.Error($"An error occurred while requesting 7TV {s_PLATFORM_NAME} global emotes.");
+                ChatPlexSDK.Logger.Error($"An error occurred while requesting 7TV {s_PLATFORM_NAME} channel emotes.");
                 ChatPlexSDK.Logger.Error(l_Exception);
             }
 
